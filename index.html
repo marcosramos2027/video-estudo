@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Estudo em Vídeo</title>
+  <meta name="description" content="Sua plataforma pessoal para estudar com vídeos do YouTube, tudo organizado em um só lugar.">
+  <!-- Sem isso o YouTube pode recusar tocar o vídeo incorporado -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <!-- Fontes (se estiver sem internet, o navegador usa fontes do sistema) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap">
+
+  <link rel="stylesheet" href="estilos.css">
+
+  <!-- Aplica o tema salvo antes de desenhar a página (evita "piscar" claro→escuro) -->
+  <script>
+    try {
+      var temaSalvo = localStorage.getItem('estudo-em-video:tema');
+      if (temaSalvo === 'dark' || temaSalvo === 'light') {
+        document.documentElement.setAttribute('data-theme', temaSalvo);
+      }
+    } catch (e) { /* sem acesso ao armazenamento: fica no tema claro */ }
+  </script>
+</head>
+<body>
+
+  <!-- ===== Cabeçalho: nome do app, contador e botão de tema ===== -->
+  <header class="topo">
+    <div class="topo__interno">
+      <div class="marca">
+        <svg class="marca__icone" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="2" y="6" width="28" height="20" rx="5" fill="currentColor"/>
+          <path d="M13 11.5v9l8-4.5z" fill="var(--superficie)"/>
+        </svg>
+        <div>
+          <h1 class="marca__nome">Estudo em Vídeo</h1>
+          <p class="marca__contador" id="contador">Nenhum vídeo na fila</p>
+        </div>
+      </div>
+
+      <button class="botao-icone" id="botao-tema" type="button" aria-label="Ativar modo escuro" title="Alternar modo claro/escuro">
+        <!-- Lua (mostrada no tema claro) -->
+        <svg class="icone-lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <!-- Sol (mostrado no tema escuro) -->
+        <svg class="icone-sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    <!-- ===== Campo para colar o link ===== -->
+    <form class="adicionar" id="form-adicionar" novalidate>
+      <label class="adicionar__rotulo" for="campo-link">Cole o link de um vídeo do YouTube</label>
+      <div class="adicionar__linha">
+        <input class="adicionar__campo" id="campo-link" type="url" inputmode="url" autocomplete="off"
+               placeholder="https://www.youtube.com/watch?v=..." aria-describedby="mensagem-form">
+        <button class="botao-principal" id="botao-adicionar" type="submit">Adicionar</button>
+      </div>
+      <p class="adicionar__mensagem" id="mensagem-form" role="status" aria-live="polite"></p>
+    </form>
+
+    <!-- ===== Estado vazio (aparece quando não há vídeos) ===== -->
+    <section class="vazio" id="estado-vazio" hidden>
+      <h2>Sua fila de estudo está vazia</h2>
+      <p>Cole um link acima e clique em <strong>Adicionar</strong>. A capa e o título aparecem sozinhos.</p>
+      <p class="vazio__formatos">Formatos aceitos:</p>
+      <ul>
+        <li><code>youtube.com/watch?v=…</code></li>
+        <li><code>youtu.be/…</code></li>
+        <li><code>youtube.com/shorts/…</code></li>
+        <li><code>youtube.com/embed/…</code></li>
+      </ul>
+    </section>
+
+    <!-- ===== Grade de vídeos (os cards são criados pelo app.js) ===== -->
+    <p class="dica" id="dica-arrastar" hidden>Arraste pelo ícone <span aria-hidden="true">⠿</span> para mudar a ordem. Clique na capa para assistir.</p>
+    <ol class="grade" id="grade" aria-label="Vídeos da fila de estudo"></ol>
+  </main>
+
+  <!-- ===== Player (modal) ===== -->
+  <dialog class="player" id="player" aria-labelledby="player-titulo">
+    <div class="player__caixa">
+      <div class="player__barra">
+        <p class="player__posicao" id="player-posicao"></p>
+        <button class="botao-icone" id="player-fechar" type="button" aria-label="Fechar player">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="player__video" id="player-video">
+        <!-- O iframe do YouTube é colocado aqui na hora de tocar -->
+      </div>
+      <div class="player__rodape">
+        <h2 class="player__titulo" id="player-titulo"></h2>
+        <div class="player__acoes">
+          <button class="botao-secundario" id="player-anterior" type="button">← Anterior</button>
+          <button class="botao-secundario" id="player-proximo" type="button">Próximo →</button>
+          <a class="link-youtube" id="player-link" href="#" target="_blank" rel="noopener">Abrir no YouTube ↗</a>
+        </div>
+        <p class="player__aviso" id="player-aviso" hidden></p>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== Confirmação de remoção ===== -->
+  <dialog class="confirmar" id="confirmar" aria-labelledby="confirmar-titulo">
+    <form method="dialog" class="confirmar__caixa">
+      <h2 id="confirmar-titulo">Remover este vídeo?</h2>
+      <p id="confirmar-texto">Ele sai da sua lista. Você pode adicioná-lo de novo depois pelo link.</p>
+      <div class="confirmar__acoes">
+        <button class="botao-secundario" value="cancelar" type="submit" autofocus>Cancelar</button>
+        <button class="botao-perigo" value="remover" type="submit">Remover</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ===== Aviso rápido (toast) ===== -->
+  <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

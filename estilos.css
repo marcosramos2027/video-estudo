@@ -1,0 +1,512 @@
+/* =========================================================
+   Estudo em Vídeo — estilos
+   Layout: cabeçalho simples, campo de link em destaque,
+   grade responsiva de cards 16:9. Cores definidas como
+   "tokens" para o modo claro e o escuro.
+   ========================================================= */
+
+/* ---------- Cores e fontes (modo claro) ---------- */
+:root {
+  --fundo: #eef2f1;          /* fundo da página, cinza levemente esverdeado */
+  --superficie: #ffffff;     /* cards e caixas */
+  --superficie-2: #e3e9e7;   /* áreas sutis (placeholder da capa, hover) */
+  --texto: #15201d;          /* texto principal */
+  --texto-suave: #5a6965;    /* textos secundários */
+  --borda: #d3dcd9;
+  --destaque: #0f6e5c;       /* cor principal: verde-petróleo */
+  --destaque-texto: #ffffff;
+  --destaque-suave: #d6ece6;
+  --perigo: #b4362c;
+  --sombra: 0 1px 2px rgb(21 32 29 / .06), 0 6px 18px rgb(21 32 29 / .07);
+  --sombra-forte: 0 18px 40px rgb(21 32 29 / .25);
+
+  --fonte-titulo: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --fonte-texto: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --raio: 14px;
+  color-scheme: light;
+}
+
+/* ---------- Modo escuro ---------- */
+:root[data-theme="dark"] {
+  --fundo: #0f1513;
+  --superficie: #18211e;
+  --superficie-2: #222d29;
+  --texto: #e6eeeb;
+  --texto-suave: #98a8a3;
+  --borda: #2c3834;
+  --destaque: #4cc3a6;
+  --destaque-texto: #06231c;
+  --destaque-suave: #173a32;
+  --perigo: #ff7a6e;
+  --sombra: 0 1px 2px rgb(0 0 0 / .3), 0 6px 18px rgb(0 0 0 / .25);
+  --sombra-forte: 0 18px 40px rgb(0 0 0 / .55);
+  color-scheme: dark;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--fonte-texto);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+}
+
+img { max-width: 100%; display: block; }
+
+button, input { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 3px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.topo__interno,
+.conteudo {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+/* ---------- Cabeçalho ---------- */
+.topo { padding-top: calc(20px + env(safe-area-inset-top, 0px)); }
+
+.topo__interno {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.marca { display: flex; align-items: center; gap: 12px; }
+.marca__icone { width: 40px; height: 40px; color: var(--destaque); flex: none; }
+.marca__nome {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.marca__contador {
+  margin: 2px 0 0;
+  color: var(--texto-suave);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Botão redondo só com ícone (tema, fechar) */
+.botao-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border: 1px solid var(--borda);
+  border-radius: 50%;
+  background: var(--superficie);
+  cursor: pointer;
+  transition: background .15s;
+}
+.botao-icone:hover { background: var(--superficie-2); }
+.botao-icone svg { width: 20px; height: 20px; }
+
+/* Mostra a lua no claro e o sol no escuro */
+.icone-sol { display: none; }
+:root[data-theme="dark"] .icone-sol { display: block; }
+:root[data-theme="dark"] .icone-lua { display: none; }
+
+/* ---------- Formulário de adicionar ---------- */
+.conteudo { display: grid; gap: 20px; padding-top: 24px; }
+
+.adicionar {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 18px;
+  box-shadow: var(--sombra);
+}
+.adicionar__rotulo {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.adicionar__linha { display: flex; gap: 10px; }
+.adicionar__campo {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--borda);
+  border-radius: 10px;
+  background: var(--fundo);
+  font-size: 1rem;
+  transition: border-color .15s, background .15s;
+}
+.adicionar__campo:focus { outline: none; border-color: var(--destaque); background: var(--superficie); }
+.adicionar__campo[aria-invalid="true"] { border-color: var(--perigo); }
+
+.adicionar__mensagem {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  font-size: .9rem;
+  color: var(--texto-suave);
+}
+.adicionar__mensagem.erro { color: var(--perigo); font-weight: 500; }
+.adicionar__mensagem.ok { color: var(--destaque); font-weight: 500; }
+
+/* Botões */
+.botao-principal,
+.botao-secundario,
+.botao-perigo {
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter .15s, background .15s;
+}
+.botao-principal { background: var(--destaque); color: var(--destaque-texto); }
+.botao-principal:hover { filter: brightness(1.08); }
+.botao-principal:disabled { opacity: .6; cursor: progress; }
+.botao-secundario { background: var(--superficie); border-color: var(--borda); height: 40px; padding: 0 16px; }
+.botao-secundario:hover { background: var(--superficie-2); }
+.botao-secundario:disabled { opacity: .45; cursor: default; }
+.botao-perigo { background: var(--perigo); color: #fff; height: 40px; padding: 0 16px; }
+:root[data-theme="dark"] .botao-perigo { color: #2a0906; }
+.botao-perigo:hover { filter: brightness(1.08); }
+
+/* ---------- Estado vazio ---------- */
+.vazio {
+  border: 2px dashed var(--borda);
+  border-radius: var(--raio);
+  padding: 32px 24px;
+  text-align: center;
+  color: var(--texto-suave);
+}
+.vazio h2 {
+  margin: 0 0 6px;
+  font-family: var(--fonte-titulo);
+  font-size: 1.25rem;
+  color: var(--texto);
+  text-wrap: balance;
+}
+.vazio p { margin: 0 auto; max-width: 46ch; }
+.vazio__formatos { margin-top: 18px !important; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+.vazio ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.vazio code {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  font-size: .82rem;
+  color: var(--texto);
+}
+
+.dica { margin: 0 0 -8px; font-size: .85rem; color: var(--texto-suave); }
+
+/* ---------- Grade de cards ---------- */
+.grade {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+}
+
+.card {
+  position: relative;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  overflow: hidden;
+  box-shadow: var(--sombra);
+  transition: box-shadow .2s, transform .2s;
+}
+.card:hover { box-shadow: var(--sombra), 0 0 0 1px var(--destaque-suave); }
+
+/* Área clicável: capa + título */
+.card__abrir {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card__capa {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-width: 100%;
+  background: var(--superficie-2);
+  overflow: hidden;
+}
+.card__capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .3s;
+}
+.card__abrir:hover .card__capa img { transform: scale(1.03); }
+
+/* Ícone de "play" que aparece ao passar o mouse */
+.card__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / .25);
+  opacity: 0;
+  transition: opacity .2s;
+}
+.card__play svg { width: 54px; height: 54px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / .4)); }
+.card__abrir:hover .card__play,
+.card__abrir:focus-visible .card__play { opacity: 1; }
+
+/* Número da posição na fila */
+.card__numero {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  min-width: 28px;
+  height: 24px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(10 16 14 / .78);
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.card__selo {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  height: 24px;
+  padding: 0 8px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(10 16 14 / .78);
+  color: #fff;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.card__rodape {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 8px 12px 6px;
+}
+.card__titulo {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0 0 2px;
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  /* no máximo 2 linhas */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.card__titulo.carregando { color: var(--texto-suave); font-weight: 500; font-style: italic; }
+.card__titulo.sem-titulo { color: var(--texto-suave); }
+
+/* Botões discretos do card (arrastar e remover) */
+.card__alca,
+.card__remover {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--texto-suave);
+  cursor: pointer;
+  opacity: .7;
+  transition: opacity .15s, background .15s, color .15s;
+}
+.card__alca svg, .card__remover svg { width: 18px; height: 18px; }
+.card__alca { cursor: grab; touch-action: none; /* necessário para arrastar no celular */ }
+.card__alca:hover, .card__remover:hover { opacity: 1; background: var(--superficie-2); }
+.card__remover:hover { color: var(--perigo); }
+
+/* Destaque rápido (ex.: quando tenta adicionar um vídeo repetido) */
+.card.piscar { animation: piscar 1.2s ease; }
+@keyframes piscar {
+  0%, 100% { box-shadow: var(--sombra); }
+  30%, 70% { box-shadow: 0 0 0 3px var(--destaque); }
+}
+
+/* ---------- Arrastar e soltar ---------- */
+.card.arrastando {           /* o lugar onde o card vai cair */
+  opacity: .35;
+  border-style: dashed;
+  border-color: var(--destaque);
+  box-shadow: none;
+}
+.card.fantasma {             /* a cópia que segue o dedo/mouse */
+  position: fixed;
+  z-index: 1000;
+  margin: 0;
+  pointer-events: none;
+  box-shadow: var(--sombra-forte);
+  transform-origin: center;
+  opacity: .95;
+}
+body.arrastando-ativo { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+body.arrastando-ativo .card__alca { cursor: grabbing; }
+
+/* ---------- Player (modal) ---------- */
+dialog { color: var(--texto); }
+dialog::backdrop { background: rgb(5 10 8 / .72); backdrop-filter: blur(3px); }
+
+.player {
+  width: min(1000px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio);
+  background: var(--superficie);
+  box-shadow: var(--sombra-forte);
+  overflow: auto;
+}
+.player__barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 18px;
+}
+.player__posicao {
+  margin: 0;
+  font-size: .8rem;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+.player__video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-width: 100%;
+  background: #000;
+}
+/* Shorts são verticais: deixa a área mais alta */
+.player__video.vertical { aspect-ratio: 9 / 16; max-height: 72dvh; margin: 0 auto; }
+.player__video iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.player__rodape { padding: 14px 18px 18px; display: grid; gap: 12px; }
+.player__titulo {
+  margin: 0;
+  font-family: var(--fonte-titulo);
+  font-size: 1.2rem;
+  line-height: 1.3;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.player__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.link-youtube {
+  margin-left: auto;
+  color: var(--destaque);
+  font-weight: 600;
+  text-decoration: none;
+}
+.link-youtube:hover { text-decoration: underline; }
+.player__aviso {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--destaque-suave);
+  font-size: .88rem;
+}
+
+/* ---------- Confirmação ---------- */
+.confirmar {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio);
+  background: var(--superficie);
+  box-shadow: var(--sombra-forte);
+}
+.confirmar__caixa { padding: 22px; }
+.confirmar h2 { margin: 0 0 8px; font-family: var(--fonte-titulo); font-size: 1.2rem; }
+.confirmar p { margin: 0; color: var(--texto-suave); overflow-wrap: anywhere; }
+.confirmar__acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+/* ---------- Aviso rápido (toast) ---------- */
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 2000;
+  max-width: calc(100vw - 32px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--texto);
+  color: var(--fundo);
+  font-weight: 500;
+  box-shadow: var(--sombra-forte);
+}
+
+/* ---------- Celular ---------- */
+@media (max-width: 520px) {
+  .marca__nome { font-size: 1.3rem; }
+  .adicionar { padding: 14px; }
+  .adicionar__linha { flex-direction: column; }
+  .botao-principal { width: 100%; }
+  .grade { gap: 14px; }
+  /* no toque não existe "passar o mouse", então os botões ficam sempre visíveis */
+  .card__alca, .card__remover { opacity: 1; width: 40px; height: 40px; }
+  .player { width: 100vw; max-height: 100dvh; border-radius: 0; }
+  .link-youtube { margin-left: 0; width: 100%; }
+}
+
+/* Respeita quem prefere menos animação */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
