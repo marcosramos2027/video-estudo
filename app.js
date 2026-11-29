@@ -4,6 +4,7 @@
    - Capa: thumbnail oficial do YouTube
    - Título: oEmbed do YouTube
    - Player incorporado do YouTube em um modal
+   - Categorias para organizar e filtrar os vídeos
    - Arrastar e soltar com mouse e toque (Pointer Events)
    ========================================================= */
 
@@ -12,19 +13,26 @@
 
   /* ---------- Constantes ---------- */
   var CHAVE_VIDEOS = 'estudo-em-video:videos';
+  var CHAVE_CATEGORIAS = 'estudo-em-video:categorias';
+  var CHAVE_FILTRO = 'estudo-em-video:filtro';
   var CHAVE_TEMA = 'estudo-em-video:tema';
   var TITULO_PADRAO = 'Vídeo sem título';
+  var TODOS = 'todos';        // filtro: mostra todos os vídeos
+  var SEM = 'sem';            // filtro: vídeos sem categoria
 
   /* ---------- Elementos da página ---------- */
   var $ = function (id) { return document.getElementById(id); };
   var form = $('form-adicionar');
   var campoLink = $('campo-link');
-  var botaoAdicionar = $('botao-adicionar');
+  var campoCategoria = $('campo-categoria');
   var mensagemForm = $('mensagem-form');
   var grade = $('grade');
   var estadoVazio = $('estado-vazio');
+  var vazioCategoria = $('vazio-categoria');
   var dicaArrastar = $('dica-arrastar');
   var contador = $('contador');
+  var listaCategorias = $('lista-categorias');
+  var acoesCategoria = $('acoes-categoria');
   var botaoTema = $('botao-tema');
   var player = $('player');
   var playerVideo = $('player-video');
@@ -35,7 +43,14 @@
   var playerAnterior = $('player-anterior');
   var playerProximo = $('player-proximo');
   var confirmar = $('confirmar');
+  var confirmarTitulo = $('confirmar-titulo');
   var confirmarTexto = $('confirmar-texto');
+  var confirmarOk = $('confirmar-ok');
+  var dialogoCategoria = $('dialogo-categoria');
+  var formCategoria = $('form-categoria');
+  var dialogoCategoriaTitulo = $('dialogo-categoria-titulo');
+  var campoNomeCategoria = $('campo-nome-categoria');
+  var erroCategoria = $('erro-categoria');
   var aviso = $('aviso');
 
   /*
@@ -44,39 +59,66 @@
       id: 'dQw4w9WgXcQ',        // ID de 11 caracteres
       titulo: 'Nome do vídeo',  // null enquanto carrega
       shorts: false,            // true se veio de um link /shorts/
-      capa: 'maxres' | 'hq'     // qual capa funcionou
+      capa: 'maxres' | 'hq',    // qual capa funcionou
+      categoria: 'c123' | null  // id da categoria (null = sem categoria)
     }
+    Cada categoria: { id: 'c123', nome: 'Matemática' }
   */
-  var videos = carregarVideos();
-  var idTocando = null;       // vídeo aberto no player
-  var idParaRemover = null;   // vídeo aguardando confirmação
+  var videos = carregar(CHAVE_VIDEOS).filter(function (v) { return v && /^[\w-]{11}$/.test(v.id); });
+  var categorias = carregar(CHAVE_CATEGORIAS).filter(function (c) { return c && c.id && c.nome; });
+  var filtro = lerTexto(CHAVE_FILTRO) || TODOS;
+  var idTocando = null;          // vídeo aberto no player
+  var acaoConfirmada = null;     // o que fazer se a pessoa confirmar no diálogo
+  var categoriaEditando = null;  // null = criando nova; senão, id da que está sendo renomeada
 
   /* =========================================================
      1. Armazenamento (localStorage)
      ========================================================= */
-  function carregarVideos() {
+  function carregar(chave) {
     try {
-      var dados = JSON.parse(localStorage.getItem(CHAVE_VIDEOS) || '[]');
-      // Mantém só itens válidos (proteção contra dados corrompidos)
-      return Array.isArray(dados)
-        ? dados.filter(function (v) { return v && /^[\w-]{11}$/.test(v.id); })
-        : [];
+      var dados = JSON.parse(localStorage.getItem(chave) || '[]');
+      return Array.isArray(dados) ? dados : [];
     } catch (e) {
       return [];
     }
   }
-
-  function salvarVideos() {
+  function lerTexto(chave) {
+    try { return localStorage.getItem(chave); } catch (e) { return null; }
+  }
+  function gravar(chave, valor) {
     try {
-      localStorage.setItem(CHAVE_VIDEOS, JSON.stringify(videos));
+      localStorage.setItem(chave, typeof valor === 'string' ? valor : JSON.stringify(valor));
     } catch (e) {
       mostrarAviso('Não foi possível salvar. Verifique se o navegador permite armazenamento.');
     }
   }
+  function salvarVideos() { gravar(CHAVE_VIDEOS, videos); }
+  function salvarCategorias() { gravar(CHAVE_CATEGORIAS, categorias); }
+  function salvarFiltro() { gravar(CHAVE_FILTRO, filtro); }
 
   function buscarVideo(id) {
     for (var i = 0; i < videos.length; i++) if (videos[i].id === id) return videos[i];
     return null;
+  }
+  function buscarCategoria(id) {
+    for (var i = 0; i < categorias.length; i++) if (categorias[i].id === id) return categorias[i];
+    return null;
+  }
+  function nomeDaCategoria(id) {
+    var c = buscarCategoria(id);
+    return c ? c.nome : 'Sem categoria';
+  }
+
+  // Corrige dados antigos: vídeo apontando para categoria que não existe mais
+  videos.forEach(function (v) { if (v.categoria && !buscarCategoria(v.categoria)) v.categoria = null; });
+  if (filtro !== TODOS && filtro !== SEM && !buscarCategoria(filtro)) filtro = TODOS;
+
+  /* Vídeos que aparecem na tela com o filtro atual (na ordem da fila) */
+  function videosVisiveis() {
+    if (filtro === TODOS) return videos.slice();
+    return videos.filter(function (v) {
+      return filtro === SEM ? !v.categoria : v.categoria === filtro;
+    });
   }
 
   /* =========================================================
@@ -172,21 +214,30 @@
       return;
     }
 
-    if (buscarVideo(resultado.id)) {
-      mostrarMensagem('Esse vídeo já está na sua lista.', 'erro');
+    var existente = buscarVideo(resultado.id);
+    if (existente) {
+      var onde = existente.categoria ? ' (em "' + nomeDaCategoria(existente.categoria) + '")' : '';
+      mostrarMensagem('Esse vídeo já está na sua lista' + onde + '.', 'erro');
       campoLink.setAttribute('aria-invalid', 'true');
       destacarCard(resultado.id);
       return;
     }
 
-    videos.push({ id: resultado.id, titulo: null, shorts: resultado.shorts, capa: 'maxres' });
+    var categoria = campoCategoria.value || null;
+    videos.push({ id: resultado.id, titulo: null, shorts: resultado.shorts, capa: 'maxres', categoria: categoria });
     salvarVideos();
+
+    // Se o filtro atual esconderia o vídeo novo, mostra a categoria dele
+    if (filtro !== TODOS && filtro !== (categoria || SEM)) {
+      filtro = categoria || SEM;
+      salvarFiltro();
+    }
     renderizar();
     atualizarTitulo(resultado.id);
 
     campoLink.value = '';
     campoLink.removeAttribute('aria-invalid');
-    mostrarMensagem('Vídeo adicionado ao fim da fila.', 'ok');
+    mostrarMensagem('Vídeo adicionado em "' + nomeDaCategoria(categoria) + '".', 'ok');
     destacarCard(resultado.id);
   });
 
@@ -211,27 +262,182 @@
   }
 
   /* =========================================================
-     5. Desenhar a lista de cards
+     5. Categorias: botões de filtro, criar, renomear, excluir
+     ========================================================= */
+  function renderizarCategorias() {
+    listaCategorias.innerHTML = '';
+
+    var semCategoria = videos.filter(function (v) { return !v.categoria; }).length;
+    var itens = [{ valor: TODOS, nome: 'Todos', qtd: videos.length }];
+    categorias.forEach(function (c) {
+      itens.push({
+        valor: c.id,
+        nome: c.nome,
+        qtd: videos.filter(function (v) { return v.categoria === c.id; }).length
+      });
+    });
+    // "Sem categoria" só aparece quando existem categorias (senão seria igual a "Todos")
+    if (categorias.length) itens.push({ valor: SEM, nome: 'Sem categoria', qtd: semCategoria });
+
+    itens.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.dataset.filtro = item.valor;
+      b.setAttribute('aria-pressed', String(filtro === item.valor));
+      var nome = document.createElement('span');
+      nome.textContent = item.nome;
+      var qtd = document.createElement('span');
+      qtd.className = 'chip__qtd';
+      qtd.textContent = item.qtd;
+      b.appendChild(nome);
+      b.appendChild(qtd);
+      listaCategorias.appendChild(b);
+    });
+
+    var nova = document.createElement('button');
+    nova.type = 'button';
+    nova.className = 'chip chip--nova';
+    nova.id = 'botao-nova-categoria';
+    nova.textContent = '+ Nova categoria';
+    listaCategorias.appendChild(nova);
+
+    // Renomear/Excluir só aparecem com uma categoria de verdade selecionada
+    acoesCategoria.hidden = !buscarCategoria(filtro);
+
+    // Opções do seletor do formulário (já vem marcada a categoria que está aberta)
+    campoCategoria.innerHTML = opcoesDeCategoria();
+    campoCategoria.value = buscarCategoria(filtro) ? filtro : '';
+  }
+
+  // Monta as <option> de categoria (usadas no formulário e nos cards)
+  function opcoesDeCategoria() {
+    var html = '<option value="">Sem categoria</option>';
+    categorias.forEach(function (c) {
+      html += '<option value="' + c.id + '">' + escaparHtml(c.nome) + '</option>';
+    });
+    return html;
+  }
+
+  function escaparHtml(texto) {
+    var div = document.createElement('div');
+    div.textContent = texto;
+    return div.innerHTML.replace(/"/g, '&quot;');
+  }
+
+  // Clique nos botões de categoria
+  listaCategorias.addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    if (chip.id === 'botao-nova-categoria') { abrirDialogoCategoria(null); return; }
+    filtro = chip.dataset.filtro;
+    salvarFiltro();
+    renderizar();
+  });
+
+  $('botao-renomear').addEventListener('click', function () { abrirDialogoCategoria(filtro); });
+
+  $('botao-excluir-categoria').addEventListener('click', function () {
+    var cat = buscarCategoria(filtro);
+    if (!cat) return;
+    var qtd = videos.filter(function (v) { return v.categoria === cat.id; }).length;
+    pedirConfirmacao(
+      'Excluir a categoria "' + cat.nome + '"?',
+      qtd
+        ? 'Os ' + (qtd === 1 ? '1 vídeo dela vai' : qtd + ' vídeos dela vão') + ' para "Sem categoria". Nenhum vídeo é apagado.'
+        : 'Ela está vazia. Nenhum vídeo é apagado.',
+      'Excluir',
+      function () {
+        videos.forEach(function (v) { if (v.categoria === cat.id) v.categoria = null; });
+        categorias = categorias.filter(function (c) { return c.id !== cat.id; });
+        filtro = TODOS;
+        salvarVideos(); salvarCategorias(); salvarFiltro();
+        renderizar();
+        mostrarAviso('Categoria excluída');
+      }
+    );
+  });
+
+  // Diálogo de nome (criar ou renomear)
+  function abrirDialogoCategoria(id) {
+    categoriaEditando = id;
+    var cat = id ? buscarCategoria(id) : null;
+    dialogoCategoriaTitulo.textContent = cat ? 'Renomear categoria' : 'Nova categoria';
+    campoNomeCategoria.value = cat ? cat.nome : '';
+    erroCategoria.textContent = '';
+    dialogoCategoria.showModal();
+    campoNomeCategoria.focus();
+    campoNomeCategoria.select();
+  }
+
+  formCategoria.addEventListener('submit', function (e) {
+    // "Cancelar" fecha normalmente
+    if (e.submitter && e.submitter.value === 'cancelar') return;
+    e.preventDefault();
+
+    var nome = campoNomeCategoria.value.replace(/\s+/g, ' ').trim();
+    if (!nome) { erroCategoria.textContent = 'Digite um nome para a categoria.'; return; }
+    var repetida = categorias.some(function (c) {
+      return c.id !== categoriaEditando && c.nome.toLowerCase() === nome.toLowerCase();
+    });
+    if (repetida) { erroCategoria.textContent = 'Já existe uma categoria com esse nome.'; return; }
+
+    if (categoriaEditando) {
+      buscarCategoria(categoriaEditando).nome = nome;
+      mostrarAviso('Categoria renomeada');
+    } else {
+      var nova = { id: 'c' + Date.now().toString(36), nome: nome };
+      categorias.push(nova);
+      filtro = nova.id; // já abre a categoria nova
+      salvarFiltro();
+      mostrarAviso('Categoria "' + nome + '" criada');
+    }
+    salvarCategorias();
+    dialogoCategoria.close();
+    renderizar();
+  });
+  campoNomeCategoria.addEventListener('input', function () { erroCategoria.textContent = ''; });
+
+  // Muda a categoria de um vídeo (pelo seletor do card ou soltando no botão)
+  function moverParaCategoria(idVideo, idCategoria) {
+    var video = buscarVideo(idVideo);
+    if (!video || (video.categoria || null) === (idCategoria || null)) return;
+    video.categoria = idCategoria || null;
+    salvarVideos();
+    renderizar();
+    mostrarAviso('Movido para "' + nomeDaCategoria(video.categoria) + '"');
+  }
+
+  /* =========================================================
+     6. Desenhar a lista de cards
      ========================================================= */
   var ICONE_ALCA = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></g></svg>';
   var ICONE_LIXEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var ICONE_PLAY = '<svg viewBox="0 0 68 48" aria-hidden="true"><path d="M66.5 7.7a8.5 8.5 0 0 0-6-6C55.3.3 34 .3 34 .3s-21.3 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6C12.7 47.7 34 47.7 34 47.7s21.3 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3z" fill="#f00"/><path d="M27 34l18-10-18-10z" fill="#fff"/></svg>';
 
   function renderizar() {
+    renderizarCategorias();
+
+    var lista = videosVisiveis();
+    var opcoes = opcoesDeCategoria();
     grade.innerHTML = '';
-    videos.forEach(function (video, indice) {
-      grade.appendChild(criarCard(video, indice));
+    lista.forEach(function (video, indice) {
+      grade.appendChild(criarCard(video, indice, opcoes));
     });
 
     var total = videos.length;
     estadoVazio.hidden = total > 0;
-    dicaArrastar.hidden = total < 2;
+    vazioCategoria.hidden = !(total > 0 && lista.length === 0);
+    vazioCategoria.textContent = filtro === SEM
+      ? 'Todos os seus vídeos já têm categoria.'
+      : 'Nenhum vídeo em "' + nomeDaCategoria(filtro) + '" ainda. Adicione um link acima ou mude a categoria de um vídeo pelo card.';
+    dicaArrastar.hidden = lista.length < 2;
     contador.textContent = total === 0 ? 'Nenhum vídeo na fila'
       : total === 1 ? '1 vídeo na fila'
       : total + ' vídeos na fila';
   }
 
-  function criarCard(video, indice) {
+  function criarCard(video, indice, opcoes) {
     var li = document.createElement('li');
     li.className = 'card';
     li.dataset.id = video.id;
@@ -259,7 +465,7 @@
     abrir.appendChild(capa);
     li.appendChild(abrir);
 
-    // Rodapé: alça de arrastar, título e botão remover
+    // Rodapé: alça de arrastar, título + categoria, botão remover
     var rodape = document.createElement('div');
     rodape.className = 'card__rodape';
 
@@ -270,9 +476,24 @@
     alca.setAttribute('aria-label', 'Mover vídeo ' + (indice + 1) + '. Use as setas para mudar a posição');
     alca.innerHTML = ICONE_ALCA;
 
+    var meio = document.createElement('div');
+    meio.className = 'card__meio';
+
     var titulo = document.createElement('h3');
     titulo.className = 'card__titulo';
     preencherTitulo(titulo, video);
+    meio.appendChild(titulo);
+
+    // Seletor de categoria (só aparece se já existe alguma categoria)
+    if (categorias.length) {
+      var seletor = document.createElement('select');
+      seletor.className = 'card__categoria';
+      seletor.setAttribute('aria-label', 'Categoria do vídeo');
+      seletor.title = 'Mudar categoria';
+      seletor.innerHTML = opcoes;
+      seletor.value = video.categoria || '';
+      meio.appendChild(seletor);
+    }
 
     var remover = document.createElement('button');
     remover.type = 'button';
@@ -282,7 +503,7 @@
     remover.innerHTML = ICONE_LIXEIRA;
 
     rodape.appendChild(alca);
-    rodape.appendChild(titulo);
+    rodape.appendChild(meio);
     rodape.appendChild(remover);
     li.appendChild(rodape);
     return li;
@@ -326,7 +547,7 @@
   }
 
   /* =========================================================
-     6. Cliques nos cards (abrir e remover)
+     7. Cliques nos cards (abrir, remover, mudar categoria)
      ========================================================= */
   var ignorarProximoClique = false; // evita abrir o vídeo logo após arrastar
 
@@ -342,14 +563,21 @@
     }
   });
 
+  grade.addEventListener('change', function (evento) {
+    if (!evento.target.matches('.card__categoria')) return;
+    moverParaCategoria(evento.target.closest('.card').dataset.id, evento.target.value);
+  });
+
   /* =========================================================
-     7. Player incorporado (iframe do YouTube)
+     8. Player incorporado (iframe do YouTube)
      O vídeo NÃO é baixado: o próprio YouTube toca dentro do app.
+     Anterior/Próximo seguem a lista que está na tela (a categoria aberta).
      ========================================================= */
   function abrirPlayer(id) {
-    var indice = videos.findIndex(function (v) { return v.id === id; });
+    var lista = videosVisiveis();
+    var indice = lista.findIndex(function (v) { return v.id === id; });
     if (indice === -1) return;
-    var video = videos[indice];
+    var video = lista[indice];
     idTocando = id;
 
     var parametros = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1' });
@@ -367,15 +595,16 @@
     playerVideo.appendChild(iframe);
 
     playerTitulo.textContent = video.titulo || TITULO_PADRAO;
-    playerPosicao.textContent = 'Vídeo ' + (indice + 1) + ' de ' + videos.length;
+    playerPosicao.textContent = (filtro === TODOS ? '' : nomeDaCategoria(filtro === SEM ? null : filtro) + ' · ') +
+      'Vídeo ' + (indice + 1) + ' de ' + lista.length;
     playerLink.href = 'https://www.youtube.com/watch?v=' + id;
     playerAnterior.disabled = indice === 0;
-    playerProximo.disabled = indice === videos.length - 1;
+    playerProximo.disabled = indice === lista.length - 1;
 
     // Aberto direto do arquivo (file://) o YouTube costuma recusar o player
     playerAviso.hidden = location.protocol !== 'file:';
     playerAviso.textContent = 'Se aparecer um erro no player, abra o app por um endereço http(s) ' +
-      '(veja o LEIAME) ou use o link "Abrir no YouTube".';
+      '(veja o README) ou use o link "Abrir no YouTube".';
 
     if (!player.open) player.showModal();
   }
@@ -394,41 +623,54 @@
   player.addEventListener('click', function (e) { if (e.target === player) fecharPlayer(); });
 
   function irPara(passo) {
-    var i = videos.findIndex(function (v) { return v.id === idTocando; });
-    var alvo = videos[i + passo];
+    var lista = videosVisiveis();
+    var i = lista.findIndex(function (v) { return v.id === idTocando; });
+    var alvo = lista[i + passo];
     if (alvo) abrirPlayer(alvo.id);
   }
   playerAnterior.addEventListener('click', function () { irPara(-1); });
   playerProximo.addEventListener('click', function () { irPara(1); });
 
   /* =========================================================
-     8. Remover com confirmação
+     9. Confirmação (remover vídeo / excluir categoria)
      ========================================================= */
-  function pedirRemocao(id) {
-    var video = buscarVideo(id);
-    if (!video) return;
-    idParaRemover = id;
-    confirmarTexto.textContent = '"' + (video.titulo || TITULO_PADRAO) +
-      '" sai da sua lista. Você pode adicioná-lo de novo depois pelo link.';
+  function pedirConfirmacao(titulo, texto, rotuloBotao, aoConfirmar) {
+    confirmarTitulo.textContent = titulo;
+    confirmarTexto.textContent = texto;
+    confirmarOk.textContent = rotuloBotao;
+    acaoConfirmada = aoConfirmar;
     confirmar.returnValue = '';
     confirmar.showModal();
   }
 
   confirmar.addEventListener('close', function () {
-    if (confirmar.returnValue === 'remover' && idParaRemover) {
-      videos = videos.filter(function (v) { return v.id !== idParaRemover; });
-      salvarVideos();
-      renderizar();
-      mostrarAviso('Vídeo removido');
-    }
-    idParaRemover = null;
+    var acao = acaoConfirmada;
+    acaoConfirmada = null;
+    if (confirmar.returnValue === 'ok' && acao) acao();
   });
 
+  function pedirRemocao(id) {
+    var video = buscarVideo(id);
+    if (!video) return;
+    pedirConfirmacao(
+      'Remover este vídeo?',
+      '"' + (video.titulo || TITULO_PADRAO) + '" sai da sua lista. Você pode adicioná-lo de novo depois pelo link.',
+      'Remover',
+      function () {
+        videos = videos.filter(function (v) { return v.id !== id; });
+        salvarVideos();
+        renderizar();
+        mostrarAviso('Vídeo removido');
+      }
+    );
+  }
+
   /* =========================================================
-     9. Arrastar e soltar (mouse + toque)
+     10. Arrastar e soltar (mouse + toque)
      - Mouse: arraste o card inteiro (ou pela alça).
      - Toque: arraste pela alça ⠿ (assim a página continua rolando
        normalmente quando você desliza o dedo sobre a capa).
+     - Soltar em cima de um botão de categoria move o vídeo para ela.
      ========================================================= */
   var arraste = null;
 
@@ -438,7 +680,7 @@
   grade.addEventListener('pointerdown', function (e) {
     var card = e.target.closest('.card');
     if (!card || e.button !== 0) return;
-    if (e.target.closest('.card__remover')) return;
+    if (e.target.closest('.card__remover, .card__categoria')) return;
 
     var naAlca = !!e.target.closest('.card__alca');
     if (e.pointerType !== 'mouse' && !naAlca) return;
@@ -454,6 +696,7 @@
       naAlca: naAlca,
       ativo: false,
       fantasma: null,
+      chipAlvo: null,
       deslocX: 0,
       deslocY: 0,
       animacao: 0
@@ -509,9 +752,20 @@
     arraste.fantasma.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(1.5deg) scale(1.03)';
   }
 
-  // Descobre sobre qual card o ponteiro está e move o card arrastado para lá
+  // Descobre o que está sob o ponteiro: outro card (reordenar) ou uma categoria (mover)
   function reposicionar() {
     var alvoEl = document.elementFromPoint(arraste.x, arraste.y);
+
+    // Em cima de um botão de categoria?
+    var chip = alvoEl && alvoEl.closest('.chip[data-filtro]');
+    if (chip && chip.dataset.filtro === TODOS) chip = null;
+    if (chip !== arraste.chipAlvo) {
+      if (arraste.chipAlvo) arraste.chipAlvo.classList.remove('alvo-soltar');
+      if (chip) chip.classList.add('alvo-soltar');
+      arraste.chipAlvo = chip;
+    }
+    if (chip) return;
+
     var alvo = alvoEl && alvoEl.closest('#grade .card');
     var card = arraste.card;
     if (!alvo || alvo === card) return;
@@ -562,23 +816,39 @@
 
   function terminarArraste(e) {
     if (!arraste || (e && e.pointerId !== arraste.pointerId)) return;
-    var estava = arraste.ativo;
-    if (estava) {
+    if (arraste.ativo) {
       cancelAnimationFrame(arraste.animacao);
       arraste.fantasma.remove();
       arraste.card.classList.remove('arrastando');
       document.body.classList.remove('arrastando-ativo');
-      salvarOrdemDaTela();
+
+      if (arraste.chipAlvo) {
+        // Soltou em cima de uma categoria
+        var destino = arraste.chipAlvo.dataset.filtro;
+        arraste.chipAlvo.classList.remove('alvo-soltar');
+        moverParaCategoria(arraste.card.dataset.id, destino === SEM ? null : destino);
+        renderizar(); // garante que o card volte ao lugar se nada mudou
+      } else {
+        salvarOrdemDaTela();
+      }
       ignorarProximoClique = true;
       setTimeout(function () { ignorarProximoClique = false; }, 0);
     }
     arraste = null;
   }
 
-  // Lê a ordem dos cards na tela e salva
+  /*
+    Lê a ordem dos cards na tela e salva.
+    Com um filtro ligado, só parte da fila está visível: os vídeos visíveis
+    trocam de lugar entre si e os outros continuam onde estavam.
+  */
   function salvarOrdemDaTela() {
-    var ordem = Array.prototype.map.call(grade.children, function (c) { return c.dataset.id; });
-    videos.sort(function (a, b) { return ordem.indexOf(a.id) - ordem.indexOf(b.id); });
+    var ordemVisivel = Array.prototype.map.call(grade.children, function (c) { return c.dataset.id; });
+    var visiveis = new Set(ordemVisivel);
+    var k = 0;
+    videos = videos.map(function (v) {
+      return visiveis.has(v.id) ? buscarVideo(ordemVisivel[k++]) : v;
+    });
     salvarVideos();
     renderizar();
   }
@@ -592,20 +862,25 @@
     e.preventDefault();
 
     var id = alca.closest('.card').dataset.id;
-    var i = videos.findIndex(function (v) { return v.id === id; });
-    var j = i + passo;
-    if (j < 0 || j >= videos.length) return;
-    var item = videos.splice(i, 1)[0];
-    videos.splice(j, 0, item);
+    var lista = videosVisiveis();
+    var i = lista.findIndex(function (v) { return v.id === id; });
+    var vizinho = lista[i + passo];
+    if (!vizinho) return;
+
+    // Troca os dois de lugar na fila completa
+    var a = videos.indexOf(lista[i]);
+    var b = videos.indexOf(vizinho);
+    videos[a] = vizinho;
+    videos[b] = lista[i];
     salvarVideos();
     renderizar();
     var nova = grade.querySelector('[data-id="' + id + '"] .card__alca');
     if (nova) nova.focus();
-    mostrarAviso('Movido para a posição ' + (j + 1));
+    mostrarAviso('Movido para a posição ' + (i + passo + 1));
   });
 
   /* =========================================================
-     10. Tema claro / escuro
+     11. Tema claro / escuro
      ========================================================= */
   function aplicarTema(tema) {
     document.documentElement.setAttribute('data-theme', tema);
@@ -615,11 +890,11 @@
   botaoTema.addEventListener('click', function () {
     var novo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     aplicarTema(novo);
-    try { localStorage.setItem(CHAVE_TEMA, novo); } catch (e) { /* ignora */ }
+    gravar(CHAVE_TEMA, novo);
   });
 
   /* =========================================================
-     11. Aviso rápido (toast)
+     12. Aviso rápido (toast)
      ========================================================= */
   var temporizadorAviso = 0;
   function mostrarAviso(texto) {

@@ -328,7 +328,6 @@ button, input { font: inherit; color: inherit; }
   padding: 10px 8px 12px 6px;
 }
 .card__titulo {
-  flex: 1;
   min-width: 0;
   margin: 0;
   padding: 4px 0 0 2px;
@@ -493,12 +492,118 @@ dialog::backdrop { background: rgb(5 10 8 / .72); backdrop-filter: blur(3px); }
   box-shadow: var(--sombra-forte);
 }
 
+/* ---------- Categorias ---------- */
+.adicionar__categoria {
+  flex: 0 1 200px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 10px;
+  border: 1.5px solid var(--borda);
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+}
+.adicionar__categoria:focus { outline: none; border-color: var(--destaque); }
+
+.categorias { display: grid; gap: 8px; min-width: 0; }
+/* Linha de "chips" que rola para o lado no celular */
+.categorias__lista {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scrollbar-width: thin;
+}
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1.5px solid var(--borda);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.chip:hover { border-color: var(--destaque); }
+.chip__qtd {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  color: var(--texto-suave);
+  font-size: .75rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] { background: var(--destaque); border-color: var(--destaque); color: var(--destaque-texto); }
+.chip[aria-pressed="true"] .chip__qtd { background: rgb(255 255 255 / .22); color: inherit; }
+.chip--nova { border-style: dashed; color: var(--destaque); font-weight: 600; }
+/* Categoria sob o card que está sendo arrastado */
+.chip.alvo-soltar { border-color: var(--destaque); background: var(--destaque-suave); transform: scale(1.08); }
+
+.categorias__acoes { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.botao-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--destaque);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.botao-link:hover { text-decoration: underline; }
+.botao-link.perigo { color: var(--perigo); }
+
+.vazio-categoria {
+  margin: 0;
+  padding: 24px;
+  border: 2px dashed var(--borda);
+  border-radius: var(--raio);
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+/* Seletor de categoria dentro do card */
+.card__meio { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.card__categoria {
+  justify-self: start;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: .78rem;
+  cursor: pointer;
+}
+.card__categoria:hover { color: var(--texto); border-color: var(--destaque); }
+
+.botao-pequeno { height: 40px; padding: 0 16px; }
+#dialogo-categoria .adicionar__campo { width: 100%; }
+
 /* ---------- Celular ---------- */
 @media (max-width: 520px) {
   .marca__nome { font-size: 1.3rem; }
   .adicionar { padding: 14px; }
   .adicionar__linha { flex-direction: column; }
   .botao-principal { width: 100%; }
+  .adicionar__campo { flex: none; } /* senão o campo fica achatado na coluna */
+  .adicionar__categoria { flex: none; width: 100%; }
+  .botao-pequeno { width: auto; }
   .grade { gap: 14px; }
   /* no toque não existe "passar o mouse", então os botões ficam sempre visíveis */
   .card__alca, .card__remover { opacity: 1; width: 40px; height: 40px; }

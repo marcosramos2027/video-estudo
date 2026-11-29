@@ -45,7 +45,12 @@ têm listas separadas, e trocar de endereço (ex.: do localhost para o Netlify) 
 4. Para reordenar: no computador, arraste o card; no celular, segure e arraste pelo ícone ⠿.
    Pelo teclado, foque o ícone ⠿ e use as setas.
 5. Para remover, clique na lixeira e confirme.
-6. O botão da lua/sol alterna entre modo claro e escuro (a escolha fica salva).
+6. **Categorias:** clique em **+ Nova categoria** para criar uma (ex.: Matemática). Os botões de categoria
+   filtram a lista, e o número em cada um mostra quantos vídeos ela tem. Ao adicionar, escolha a categoria
+   no seletor ao lado do campo. Para mudar a categoria de um vídeo, use o seletor do card ou arraste o card
+   até o botão da categoria. Com uma categoria aberta aparecem **Renomear** e **Excluir** (excluir não
+   apaga vídeos: eles vão para "Sem categoria"). No player, Anterior/Próximo seguem a categoria aberta.
+7. O botão da lua/sol alterna entre modo claro e escuro (a escolha fica salva).
 
 Links aceitos: `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`, `youtube.com/embed/…`
 (também `m.youtube.com`, `/live/…` e o ID de 11 caracteres sozinho).
@@ -56,4 +61,4 @@ Links aceitos: `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/�
 - **Capa:** `https://img.youtube.com/vi/{ID}/maxresdefault.jpg`. Se não existir (o YouTube devolve uma imagem de 120px), troca para `hqdefault.jpg`. Não há opção de trocar a capa.
 - **Título:** oEmbed do YouTube (`https://www.youtube.com/oembed?url=…&format=json`). Se o navegador bloquear, tenta o noembed.com. Se tudo falhar, mostra "Vídeo sem título" e tenta de novo na próxima vez que o app abrir.
 - **Player:** iframe do YouTube em um modal. Ao fechar, o iframe é removido e o vídeo para. Nada é baixado.
-- **Dados salvos:** chave `estudo-em-video:videos` no localStorage, no formato `[{ id, titulo, shorts, capa }]`.
+- **Dados salvos:** chave `estudo-em-video:videos` no localStorage, no formato `[{ id, titulo, shorts, capa, categoria }]`; categorias em `estudo-em-video:categorias` (`[{ id, nome }]`) e o filtro aberto em `estudo-em-video:filtro`.
